@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block title %}Task Board — {{ project.name }} — TaskFlow{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>📋 {{ project.name }} — Task Board</h1>
+        <p>Drag tasks between columns to update their status</p>
+    </div>
+    <div style="display:flex; gap:10px;">
+        <a href="{{ url_for('projects.detail', project_id=project.id) }}" class="btn btn-secondary">← Project Details</a>
+        {% if is_admin %}
+        <button class="btn btn-primary" onclick="openModal('createTaskModal')" id="createTaskBtn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Task
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- KANBAN BOARD -->
+<div class="kanban-board" id="kanbanBoard">
+    {% for status, label in [('todo', 'To Do'), ('in_progress', 'In Progress'), ('review', 'Review'), ('done', 'Done')] %}
+    <div class="kanban-column" data-status="{{ status }}" id="column-{{ status }}">
+        <div class="kanban-column-header">
+            <div class="kanban-column-title">
+                <span class="dot {{ status|replace('_','-') }}"></span>
+                {{ label }}
+            </div>
+            <span class="kanban-count">{{ board[status]|length }}</span>
+        </div>
+        <div class="kanban-cards" data-status="{{ status }}" id="cards-{{ status }}">
+            {% for task in board[status] %}
+            <div class="task-card" draggable="true" data-task-id="{{ task.id }}" id="task-{{ task.id }}">
+                <div class="task-title">{{ task.title }}</div>
+                {% if task.description %}
+                <div class="task-desc">{{ task.description }}</div>
+                {% endif %}
+                <div class="task-footer">
+                    <div class="task-meta">
+                        <span class="priority-badge priority-{{ task.priority }}">{{ task.priority }}</span>
+                        {% if task.due_date %}
+                        <span class="due-date {% if task.is_overdue %}overdue{% endif %}">
+                            📅 {{ task.due_date.strftime('%b %d') }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        {% if task.assignee %}
+                        <span class="assignee-avatar" title="{{ task.assignee.username }}">{{ task.assignee.username[0]|upper }}</span>
+                        {% endif %}
+                        {% if is_admin %}
+                        <button class="btn btn-sm btn-icon btn-secondary" onclick="openEditTask({{ task.id }}, '{{ task.title|e }}', '{{ task.description|e }}', '{{ task.priority }}', '{{ task.assigned_to or '' }}', '{{ task.due_date.strftime('%Y-%m-%d') if task.due_date else '' }}', '{{ task.status }}')" title="Edit">✏️</button>
+                        <form method="POST" action="{{ url_for('tasks.delete_task', task_id=task.id) }}" style="display:inline;" onsubmit="return confirm('Delete this task?')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-icon btn-danger" title="Delete">🗑️</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- CREATE TASK MODAL -->
+{% if is_admin %}
+<div class="modal-overlay" id="createTaskModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Create New Task</h3>
+            <span class="modal-close" onclick="closeModal('createTaskModal')">✕</span>
+        </div>
+        <form method="POST" action="{{ url_for('tasks.create_task', project_id=project.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">Title *</label>
+                <input type="text" class="form-control" name="title" required placeholder="Task title">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea class="form-control" name="description" rows="3" placeholder="Task details..."></textarea>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+                <div class="form-group">
+                    <label class="form-label">Priority</label>
+                    <select class="form-control" name="priority">
+                        <option value="low">Low</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="high">High</option>
+                        <option value="critical">Critical</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Due Date</label>
+                    <input type="date" class="form-control" name="due_date">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Assign To</label>
+                <select class="form-control" name="assigned_to">
+                    <option value="">Unassigned</option>
+                    {% for user in member_users %}
+                    <option value="{{ user.id }}">{{ user.username }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('createTaskModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create Task</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- EDIT TASK MODAL -->
+<div class="modal-overlay" id="editTaskModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Edit Task</h3>
+            <span class="modal-close" onclick="closeModal('editTaskModal')">✕</span>
+        </div>
+        <form method="POST" id="editTaskForm" action="">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">Title *</label>
+                <input type="text" class="form-control" name="title" id="editTaskTitle" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea class="form-control" name="description" id="editTaskDesc" rows="3"></textarea>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+                <div class="form-group">
+                    <label class="form-label">Priority</label>
+                    <select class="form-control" name="priority" id="editTaskPriority">
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                        <option value="critical">Critical</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Status</label>
+                    <select class="form-control" name="status" id="editTaskStatus">
+                        <option value="todo">To Do</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="review">Review</option>
+                        <option value="done">Done</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+                <div class="form-group">
+                    <label class="form-label">Due Date</label>
+                    <input type="date" class="form-control" name="due_date" id="editTaskDue">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Assign To</label>
+                    <select class="form-control" name="assigned_to" id="editTaskAssign">
+                        <option value="">Unassigned</option>
+                        {% for user in member_users %}
+                        <option value="{{ user.id }}">{{ user.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editTaskModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CSRF_TOKEN = '{{ csrf_token() }}';
+const PROJECT_ID = {{ project.id }};
+
+function openEditTask(id, title, desc, priority, assignedTo, dueDate, status) {
+    document.getElementById('editTaskForm').action = '/tasks/' + id + '/update';
+    document.getElementById('editTaskTitle').value = title;
+    document.getElementById('editTaskDesc').value = desc;
+    document.getElementById('editTaskPriority').value = priority;
+    document.getElementById('editTaskStatus').value = status;
+    document.getElementById('editTaskDue').value = dueDate;
+    document.getElementById('editTaskAssign').value = assignedTo;
+    openModal('editTaskModal');
+}
+
+// Drag and drop for Kanban
+document.addEventListener('DOMContentLoaded', function() {
+    initKanbanDragDrop(CSRF_TOKEN);
+});
+</script>
+{% endblock %}

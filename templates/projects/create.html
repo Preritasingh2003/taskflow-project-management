@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Create Project — TaskFlow{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Create New Project</h1>
+        <p>Set up a new project for your team</p>
+    </div>
+    <a href="{{ url_for('projects.list_projects') }}" class="btn btn-secondary">← Back to Projects</a>
+</div>
+
+<div class="card" style="max-width: 600px;">
+    <form method="POST" action="{{ url_for('projects.create_project') }}" id="createProjectForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label class="form-label" for="projectName">Project Name *</label>
+            <input type="text" class="form-control" name="name" id="projectName" placeholder="e.g., Website Redesign" required maxlength="200">
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="projectDesc">Description</label>
+            <textarea class="form-control" name="description" id="projectDesc" placeholder="Describe your project..." rows="4"></textarea>
+        </div>
+        <div class="modal-actions">
+            <a href="{{ url_for('projects.list_projects') }}" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary" id="submitProject">Create Project</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

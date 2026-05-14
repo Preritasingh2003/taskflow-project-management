@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Projects — TaskFlow{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Projects</h1>
+        <p>Manage your projects and teams</p>
+    </div>
+    <a href="{{ url_for('projects.create_project') }}" class="btn btn-primary" id="createProjectBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        New Project
+    </a>
+</div>
+
+{% if projects %}
+<div class="project-grid">
+    {% for project in projects %}
+    <a href="{{ url_for('projects.detail', project_id=project.id) }}" style="text-decoration:none; color:inherit;">
+        <div class="card project-card" id="project-{{ project.id }}">
+            <div class="project-name">{{ project.name }}</div>
+            <div class="project-desc">{{ project.description or 'No description provided.' }}</div>
+            <div class="project-meta">
+                <span>📋 {{ project.task_count }} tasks</span>
+                <span>👥 {{ project.member_count }} members</span>
+                <span>✅ {{ project.done_count }} done</span>
+            </div>
+            {% if project.task_count > 0 %}
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: {{ (project.done_count / project.task_count * 100)|round }}%"></div>
+            </div>
+            {% endif %}
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <div class="empty-icon">📁</div>
+        <h3>No projects yet</h3>
+        <p>Create your first project to start managing tasks and collaborating with your team.</p>
+        <a href="{{ url_for('projects.create_project') }}" class="btn btn-primary">Create Project</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

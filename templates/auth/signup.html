@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Sign Up — TaskFlow{% endblock %}
+{% block auth_content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-logo">
+            <div class="logo">T</div>
+            <h1>Create Account</h1>
+            <p>Get started with TaskFlow today</p>
+        </div>
+        <form method="POST" action="{{ url_for('auth.signup') }}" id="signupForm">
+            {{ form.hidden_tag() }}
+            <div class="form-group">
+                <label class="form-label" for="username">Username</label>
+                {{ form.username(class="form-control", placeholder="Choose a username", id="username") }}
+                {% for error in form.username.errors %}
+                <p class="form-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="email">Email Address</label>
+                {{ form.email(class="form-control", placeholder="you@example.com", id="email") }}
+                {% for error in form.email.errors %}
+                <p class="form-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="password">Password</label>
+                {{ form.password(class="form-control", placeholder="Minimum 8 characters", id="password") }}
+                {% for error in form.password.errors %}
+                <p class="form-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="confirm_password">Confirm Password</label>
+                {{ form.confirm_password(class="form-control", placeholder="Re-enter your password", id="confirm_password") }}
+                {% for error in form.confirm_password.errors %}
+                <p class="form-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="role">Role</label>
+                {{ form.role(class="form-control", id="role") }}
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;" id="signupBtn">
+                Create Account
+            </button>
+        </form>
+        <div class="auth-footer">
+            Already have an account? <a href="{{ url_for('auth.login') }}">Log In</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

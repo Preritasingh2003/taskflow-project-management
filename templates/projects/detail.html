@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} — TaskFlow{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ project.name }}</h1>
+        <p>{{ project.description or 'No description' }}</p>
+    </div>
+    <div style="display:flex; gap:10px;">
+        <a href="{{ url_for('tasks.task_board', project_id=project.id) }}" class="btn btn-primary" id="viewBoardBtn">📋 Task Board</a>
+        {% if is_admin %}
+        <button class="btn btn-secondary" onclick="openModal('editProjectModal')" id="editProjectBtn">✏️ Edit</button>
+        <form method="POST" action="{{ url_for('projects.delete_project', project_id=project.id) }}" style="display:inline;" onsubmit="return confirm('Delete this project and all its tasks?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-danger" id="deleteProjectBtn">🗑️ Delete</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+    <!-- TEAM MEMBERS -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">👥 Team Members ({{ members|length }})</div>
+            {% if is_admin %}
+            <button class="btn btn-sm btn-primary" onclick="openModal('addMemberModal')" id="addMemberBtn">+ Add Member</button>
+            {% endif %}
+        </div>
+        <div class="member-list">
+            {% for member in members %}
+            <div class="member-item" id="member-{{ member.user_id }}">
+                <div class="member-avatar">{{ member.user.username[0]|upper }}</div>
+                <div class="member-info">
+                    <div class="member-name">{{ member.user.username }}</div>
+                    <div class="member-email">{{ member.user.email }}</div>
+                </div>
+                <span class="role-badge role-{{ member.role }}">{{ member.role }}</span>
+                {% if is_admin and member.user_id != current_user.id %}
+                <form method="POST" action="{{ url_for('projects.remove_member', project_id=project.id, user_id=member.user_id) }}" style="display:inline;" onsubmit="return confirm('Remove this member?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-danger btn-icon" title="Remove">✕</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- TASKS SUMMARY -->
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title">📋 Tasks ({{ tasks|length }})</div>
+            <a href="{{ url_for('tasks.task_board', project_id=project.id) }}" class="btn btn-sm btn-secondary">View Board →</a>
+        </div>
+        {% if tasks %}
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Task</th><th>Status</th><th>Priority</th><th>Assignee</th></tr></thead>
+                <tbody>
+                {% for task in tasks[:10] %}
+                <tr>
+                    <td>{{ task.title }}</td>
+                    <td><span class="status-badge status-{{ task.status }}">{{ task.status|replace('_',' ') }}</span></td>
+                    <td><span class="priority-badge priority-{{ task.priority }}">{{ task.priority }}</span></td>
+                    <td>{{ task.assignee.username if task.assignee else '—' }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if tasks|length > 10 %}
+        <p style="text-align:center; padding:12px; color:var(--text-muted); font-size:13px;">And {{ tasks|length - 10 }} more tasks...</p>
+        {% endif %}
+        {% else %}
+        <div class="empty-state" style="padding:30px;">
+            <p>No tasks yet. Go to the <a href="{{ url_for('tasks.task_board', project_id=project.id) }}">Task Board</a> to create tasks.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- EDIT PROJECT MODAL -->
+{% if is_admin %}
+<div class="modal-overlay" id="editProjectModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Edit Project</h3>
+            <span class="modal-close" onclick="closeModal('editProjectModal')">✕</span>
+        </div>
+        <form method="POST" action="{{ url_for('projects.edit_project', project_id=project.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">Project Name</label>
+                <input type="text" class="form-control" name="name" value="{{ project.name }}" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea class="form-control" name="description" rows="3">{{ project.description }}</textarea>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editProjectModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ADD MEMBER MODAL -->
+<div class="modal-overlay" id="addMemberModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Add Team Member</h3>
+            <span class="modal-close" onclick="closeModal('addMemberModal')">✕</span>
+        </div>
+        <form method="POST" action="{{ url_for('projects.add_member', project_id=project.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">Select User</label>
+                <select class="form-control" name="user_id" required>
+                    <option value="">-- Select a user --</option>
+                    {% for user in available_users %}
+                    <option value="{{ user.id }}">{{ user.username }} ({{ user.email }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Role</label>
+                <select class="form-control" name="role">
+                    <option value="member">Member</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addMemberModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add Member</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

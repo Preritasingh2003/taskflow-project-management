@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Login — TaskFlow{% endblock %}
+{% block auth_content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-logo">
+            <div class="logo">T</div>
+            <h1>Welcome Back</h1>
+            <p>Sign in to your TaskFlow account</p>
+        </div>
+        <form method="POST" action="{{ url_for('auth.login') }}" id="loginForm">
+            {{ form.hidden_tag() }}
+            <div class="form-group">
+                <label class="form-label" for="email">Email Address</label>
+                {{ form.email(class="form-control", placeholder="you@example.com", id="email") }}
+                {% for error in form.email.errors %}
+                <p class="form-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="password">Password</label>
+                {{ form.password(class="form-control", placeholder="Enter your password", id="password") }}
+                {% for error in form.password.errors %}
+                <p class="form-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;" id="loginBtn">
+                Log In
+            </button>
+        </form>
+        <div class="auth-footer">
+            Don't have an account? <a href="{{ url_for('auth.signup') }}">Sign Up</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
